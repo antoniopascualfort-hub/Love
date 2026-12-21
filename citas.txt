@@ -7,12 +7,14 @@
 # Ejemplos (quita el # del principio y cambia los datos por los vuestros):
 # 2027-02-14 | 20:00 | Ejemplo: cena juntos | Ejemplo: nuestro restaurante favorito
 # 2027-03-01 | Ejemplo: paseo al atardecer | Ejemplo: llevar la cámara
-
-
-
-
-
-
-
-
-
+#
+# FOTOS: sube la imagen a la carpeta fotos/ y añade al final de la línea
+# del día «| foto: fotos/AAAA-MM-DD.jpg». En el calendario, ese día se
+# verá con la foto en miniatura y, al tocarlo, la foto aparecerá grande
+# junto a las citas de ese día. También vale una URL completa https://...
+# Ejemplo con cita y foto:
+# 2027-02-14 | 20:00 | Ejemplo: cena juntos | Ejemplo: restaurante | foto: fotos/2027-02-14.jpg
+# Ejemplo solo con foto, sin cita:
+# 2027-02-14 | foto: fotos/2027-02-14.jpg
+2026-12-15 | foto: fotos/2026-12-15.jpg
+2026-12-15 | foto: fotos/2026-12-15-2.jpg
