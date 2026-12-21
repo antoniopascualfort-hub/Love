@@ -1,0 +1,18 @@
+# CITAS ROMÁNTICAS — se muestran en la pestaña Calendario de la app
+# Una cita por línea, con este formato:
+# AAAA-MM-DD | HH:MM | Título de la cita | Lugar o detalle
+# La hora es opcional: AAAA-MM-DD | Título de la cita | Lugar o detalle
+# También vale la fecha como DD/MM/AAAA. Las líneas con # no se muestran.
+#
+# Ejemplos (quita el # del principio y cambia los datos por los vuestros):
+# 2027-02-14 | 20:00 | Ejemplo: cena juntos | Ejemplo: nuestro restaurante favorito
+# 2027-03-01 | Ejemplo: paseo al atardecer | Ejemplo: llevar la cámara
+
+
+
+
+
+
+
+
+
