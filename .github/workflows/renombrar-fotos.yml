@@ -1,0 +1,16 @@
+name: Renombrar fotos
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  renombrar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mv fotos/ecdcd8b748e81af005b8aac84e46a590cd7f71d238fe6b1241268a6d7be84179.jpg fotos/2026-10-10-12.jpg
+          git add -A
+          git config user.name "antoniopascualfort-hub"
+          git config user.email "antoniopascualfort-hub@users.noreply.github.com"
+          git commit -m "Renombrar foto 12 del 10 de octubre de 2026"
+          git push
