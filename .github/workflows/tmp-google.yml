@@ -1,0 +1,60 @@
+name: tmp-google
+on: push
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Importar fotos de Google y lineas
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release download tmp-google --pattern 'google_tanda.zip' --pattern 'lineas_google.txt' --dir /tmp/dl
+          mkdir -p /tmp/extract
+          unzip -o /tmp/dl/google_tanda.zip -d /tmp/extract
+          echo "Archivos extraidos:"
+          find /tmp/extract -type f | sort
+          count=$(find /tmp/extract/fotos -type f | wc -l)
+          echo "Fotos en ZIP: $count"
+          test "$count" -eq 34
+          lines=$(grep -c . /tmp/dl/lineas_google.txt)
+          echo "Lineas nuevas: $lines"
+          test "$lines" -eq 34
+          collision=0
+          while IFS= read -r -d '' f; do
+            base=$(basename "$f")
+            if [ -e "fotos/$base" ]; then echo "COLISION: fotos/$base ya existe"; collision=1; fi
+          done < <(find /tmp/extract/fotos -type f -print0)
+          test "$collision" -eq 0
+          duplicate=0
+          while IFS= read -r line || [ -n "$line" ]; do
+            [ -z "$line" ] && continue
+            if grep -Fxq -- "$line" citas.txt; then echo "DUPLICADA: $line"; duplicate=1; fi
+            foto=$(printf '%s' "$line" | sed -n 's/.*| foto: //p' | tr -d '\r')
+            echo "Linea foto: $foto"
+            test -n "$foto"
+            test -f "/tmp/extract/$foto"
+          done < /tmp/dl/lineas_google.txt
+          test "$duplicate" -eq 0
+          cp -r /tmp/extract/fotos/. fotos/
+          if [ -n "$(tail -c 1 citas.txt)" ]; then echo >> citas.txt; fi
+          cat /tmp/dl/lineas_google.txt >> citas.txt
+          if [ -n "$(tail -c 1 citas.txt)" ]; then echo >> citas.txt; fi
+          echo "citas.txt total:"
+          grep -c . citas.txt || true
+          wc -l citas.txt
+          tail -n 40 citas.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add fotos citas.txt
+          git status --short
+          added=$(git diff --cached --name-only -- fotos | wc -l)
+          echo "Fotos anadidas en git: $added"
+          test "$added" -eq 34
+          git diff --cached --numstat -- citas.txt
+          git commit -m "Anadir 34 fotos de Google Fotos y sus lineas a citas.txt"
+          git pull --rebase origin main
+          git push
