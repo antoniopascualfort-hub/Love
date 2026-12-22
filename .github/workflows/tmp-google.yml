@@ -12,6 +12,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          git fetch origin main
+          git reset --hard origin/main
+          git log -1 --oneline
+          echo "citas.txt antes: $(grep -c . citas.txt) lineas"
           gh release download tmp-google --pattern 'google_tanda.zip' --pattern 'lineas_google.txt' --dir /tmp/dl
           mkdir -p /tmp/extract
           unzip -o /tmp/dl/google_tanda.zip -d /tmp/extract
@@ -21,30 +25,66 @@ jobs:
           echo "Fotos en ZIP: $count"
           test "$count" -eq 34
           lines=$(grep -c . /tmp/dl/lineas_google.txt)
-          echo "Lineas nuevas: $lines"
+          echo "Lineas en archivo: $lines"
           test "$lines" -eq 34
-          collision=0
+          cat /tmp/dl/lineas_google.txt
+          declare -A mapping
+          identical=0
+          renamed=0
+          newfiles=0
           while IFS= read -r -d '' f; do
             base=$(basename "$f")
-            if [ -e "fotos/$base" ]; then echo "COLISION: fotos/$base ya existe"; collision=1; fi
-          done < <(find /tmp/extract/fotos -type f -print0)
-          test "$collision" -eq 0
+            if [ ! -e "fotos/$base" ]; then
+              cp "$f" "fotos/$base"
+              mapping["$base"]="$base"
+              newfiles=$((newfiles+1))
+              echo "NUEVA: fotos/$base"
+            elif cmp -s "$f" "fotos/$base"; then
+              mapping["$base"]="$base"
+              identical=$((identical+1))
+              echo "IDENTICA YA EXISTE: fotos/$base ($(stat -c%s "$f") bytes)"
+            else
+              prefix=${base:0:10}
+              ext=${base##*.}
+              n=1
+              while [ -e "fotos/$prefix-$n.$ext" ] || [ -e "/tmp/extract/fotos/$prefix-$n.$ext" ]; do n=$((n+1)); done
+              newbase="$prefix-$n.$ext"
+              cp "$f" "fotos/$newbase"
+              mapping["$base"]="$newbase"
+              renamed=$((renamed+1))
+              echo "COLISION DISTINTA: fotos/$base existente $(stat -c%s "fotos/$base") bytes, entrante $(stat -c%s "$f") bytes -> fotos/$newbase"
+            fi
+          done < <(find /tmp/extract/fotos -type f -print0 | sort -z)
+          echo "Resumen fotos: nuevas=$newfiles renombradas=$renamed identicas=$identical total=$((newfiles+renamed+identical))"
+          test $((newfiles+renamed+identical)) -eq 34
+          : > /tmp/lineas_final.txt
           duplicate=0
+          added_lines=0
           while IFS= read -r line || [ -n "$line" ]; do
+            line=$(printf '%s' "$line" | tr -d '\r')
             [ -z "$line" ] && continue
-            if grep -Fxq -- "$line" citas.txt; then echo "DUPLICADA: $line"; duplicate=1; fi
-            foto=$(printf '%s' "$line" | sed -n 's/.*| foto: //p' | tr -d '\r')
-            echo "Linea foto: $foto"
+            foto=$(printf '%s' "$line" | sed -n 's/.*| foto: //p')
             test -n "$foto"
-            test -f "/tmp/extract/$foto"
+            base=$(basename "$foto")
+            final=${mapping["$base"]}
+            prefix="${line%%|*}"
+            final_line="${prefix}| foto: fotos/$final"
+            echo "LINEA: $line  =>  $final_line"
+            test -f "fotos/$final"
+            if grep -Fxq -- "$final_line" citas.txt || grep -Fxq -- "$final_line" /tmp/lineas_final.txt; then
+              echo "DUPLICADA YA EN CITAS, se omite: $final_line"
+              duplicate=$((duplicate+1))
+            else
+              printf '%s\n' "$final_line" >> /tmp/lineas_final.txt
+              added_lines=$((added_lines+1))
+            fi
           done < /tmp/dl/lineas_google.txt
-          test "$duplicate" -eq 0
-          cp -r /tmp/extract/fotos/. fotos/
-          if [ -n "$(tail -c 1 citas.txt)" ]; then echo >> citas.txt; fi
-          cat /tmp/dl/lineas_google.txt >> citas.txt
-          if [ -n "$(tail -c 1 citas.txt)" ]; then echo >> citas.txt; fi
-          echo "citas.txt total:"
-          grep -c . citas.txt || true
+          echo "Resumen lineas: anadidas=$added_lines duplicadas_omitidas=$duplicate"
+          if [ -s /tmp/lineas_final.txt ]; then
+            if [ -n "$(tail -c 1 citas.txt)" ]; then echo >> citas.txt; fi
+            cat /tmp/lineas_final.txt >> citas.txt
+          fi
+          echo "citas.txt despues: $(grep -c . citas.txt) lineas"
           wc -l citas.txt
           tail -n 40 citas.txt
           git config user.name "github-actions[bot]"
@@ -53,8 +93,9 @@ jobs:
           git status --short
           added=$(git diff --cached --name-only -- fotos | wc -l)
           echo "Fotos anadidas en git: $added"
-          test "$added" -eq 34
+          test "$added" -eq $((newfiles+renamed))
           git diff --cached --numstat -- citas.txt
-          git commit -m "Anadir 34 fotos de Google Fotos y sus lineas a citas.txt"
+          if git diff --cached --quiet; then echo "Sin cambios que confirmar"; exit 0; fi
+          git commit -m "Anadir fotos de Google Fotos y sus lineas a citas.txt"
           git pull --rebase origin main
-          git push
+          git push origin HEAD:main
